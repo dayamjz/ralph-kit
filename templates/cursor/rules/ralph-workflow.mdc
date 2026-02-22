@@ -1,0 +1,105 @@
+---
+description: Ralph workflow for implementing stories from a PRD. Activates when user says "implement next story", "ralph build", "next story", or references a PRD story ID.
+globs:
+alwaysApply: false
+---
+
+# Ralph Workflow — Cursor Agent Mode
+
+When asked to implement a story (or "the next story") from a PRD, follow this workflow exactly.
+
+## Step 0: Locate the PRD
+
+Look for PRD files in `.agents/tasks/prd-*.json`. If multiple exist, ask which track/PRD to use. If the user specifies a story ID, find the PRD containing it.
+
+## Step 1: Select the Next Story
+
+Read the PRD JSON and find the first story where:
+- `status` is `"open"`
+- All IDs in `dependsOn` have `status: "done"` in the same PRD
+
+If no story qualifies, report that all stories are complete or blocked.
+
+## Step 2: Read Guardrails and Errors
+
+1. Read `.ralph/guardrails.md` (if it exists) before any code changes.
+2. Read `.ralph/errors.log` (if it exists) for repeated failures to avoid.
+
+## Step 3: Read Context
+
+1. Read the full PRD for global context (quality gates, data model, routes, rules).
+2. Read `AGENTS.md` for build/test instructions and coding conventions.
+3. Audit and read all source files relevant to the story before implementing.
+
+## Step 4: Implement the Story
+
+- Implement **only** the work required for the selected story.
+- Do NOT change unrelated code.
+- Do NOT assume something is unimplemented — confirm by reading code.
+- Implement completely; no placeholders or stubs.
+
+## Step 5: Verify
+
+Run the verification commands from:
+1. The story's own acceptance criteria
+2. The PRD's top-level `qualityGates` array
+3. The build/test commands in `AGENTS.md`
+
+All must pass.
+
+## Step 6: Audit Before Commit
+
+- **Security:** check for obvious vulnerabilities introduced by your changes.
+- **Performance:** check for avoidable regressions (extra queries, heavy loops).
+- **Regression:** verify existing behavior that could be impacted still works.
+
+## Step 7: Commit
+
+Use the `$commit` skill:
+1. `git add -A`
+2. Commit with conventional format
+3. Verify clean working tree: `git status --porcelain`
+
+## Step 8: Update PRD Status
+
+Update the story in the PRD JSON:
+- Set `"status": "done"`
+- Add `"completedAt": "<ISO timestamp>"`
+
+## Step 9: Update Progress Log
+
+Append an entry to `.ralph/progress.md`:
+
+```
+## [Date/Time] - <STORY_ID>: <STORY_TITLE>
+- Guardrails reviewed: yes
+- Commit: <hash> <subject>
+- Post-commit status: clean
+- Verification:
+  - Command: <exact command> -> PASS/FAIL
+- Files changed:
+  - <file path>
+- What was implemented
+- **Learnings for future iterations:**
+  - Patterns discovered
+  - Gotchas encountered
+---
+```
+
+## Step 10: Update Guardrails If Needed
+
+If you encountered repeated errors or discovered project-specific gotchas, add a Sign to `.ralph/guardrails.md`:
+
+```
+### Sign: [Descriptive Name]
+- **Trigger**: When this situation occurs
+- **Instruction**: What to do instead
+- **Added after**: <STORY_ID> - What happened
+```
+
+## Important Rules
+
+- Do NOT skip the guardrails/errors read — it prevents repeat mistakes.
+- Do NOT implement multiple stories in one session — one story per conversation keeps context clean.
+- Do NOT edit the PRD beyond updating the completed story's status.
+- If a story is too large for one session, report this and suggest splitting it in the PRD.
